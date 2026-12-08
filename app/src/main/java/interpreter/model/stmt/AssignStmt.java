@@ -7,11 +7,13 @@ import interpreter.model.PrgState;
 import interpreter.model.exp.IExp;
 import interpreter.model.value.IValue;
 
+import java.util.Optional;
+
 public record AssignStmt(String id, IExp exp) implements IStmt {
     // S2: v = eval(exp), then update id -> v in the SymTable
     // errors: id not declared, type of v differs from the type of id -> StatementException
     @Override
-    public PrgState execute(PrgState state) throws MyException {
+    public Optional<PrgState> execute(PrgState state) throws MyException {
 
         IValue v;
         try {
@@ -24,7 +26,7 @@ public record AssignStmt(String id, IExp exp) implements IStmt {
         if( !( result.getType().equals(v.getType()) ) ) throw new StatementException("Assignment to wrong type.");
 
         state.getSymTable().update(id, result);
-        return state;
+        return Optional.empty();
     }
 
     @Override

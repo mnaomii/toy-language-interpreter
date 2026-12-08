@@ -3,7 +3,9 @@ package interpreter.model.stmt;
 import interpreter.exceptions.MyException;
 import interpreter.model.PrgState;
 
-// a statement applies its rule (S1-S6) to the program state
+import java.util.Optional;
+
+// a statement changes the program state it receives and returns the new thread, if it creates one
 public interface IStmt {
-    PrgState execute(PrgState state) throws MyException;
+    Optional<PrgState> execute(PrgState state) throws MyException;
 }

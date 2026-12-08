@@ -3,14 +3,16 @@ package interpreter.model.stmt;
 import interpreter.exceptions.MyException;
 import interpreter.model.PrgState;
 
+import java.util.Optional;
+
 public record CompStmt(IStmt first, IStmt second) implements IStmt {
     // S1: push second, then first (so first runs next)
     @Override
-    public PrgState execute(PrgState state) throws MyException {
+    public Optional<PrgState> execute(PrgState state) throws MyException {
         state.getExeStack().push(second);
         state.getExeStack().push(first);
 
-        return state;
+        return Optional.empty();
     }
 
     @Override
