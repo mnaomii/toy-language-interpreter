@@ -1,9 +1,7 @@
 package interpreter.controller;
 
 import interpreter.exceptions.MyException;
-import interpreter.exceptions.StatementException;
 import interpreter.model.PrgState;
-import interpreter.model.stmt.IStmt;
 import interpreter.repository.IRepository;
 
 public class Controller {
@@ -16,17 +14,6 @@ public class Controller {
         this.displayFlag = displayFlag;
     }
 
-    // pops the top statement and executes it (one rule S1-S6)
-    // errors: empty ExeStack -> StatementException
-    public PrgState oneStep(PrgState state) throws MyException {
-        if(state.getExeStack().isEmpty()) throw new StatementException("Nothing to execute");
-
-        IStmt statement = state.getExeStack().pop();
-        statement.execute(state);
-
-        return state;
-    }
-
     // takes the current program from the repository and runs oneStep until the ExeStack is empty;
     // the state at the start and after every step is always logged, and displayed if displayFlag is on
     public void allStep() throws MyException {
@@ -35,8 +22,8 @@ public class Controller {
         repo.logPrgStateExec();
         if(displayFlag) display(program);
 
-        while (!program.getExeStack().isEmpty()) {
-            oneStep(program);
+        while (program.isNotCompleted()) {
+            program.oneStep();
             repo.logPrgStateExec();
             program.getHeap().setContent(GarbageCollector.safeGarbageCollector(
                     GarbageCollector.getAddrFromSymTable(program.getSymTable().toMap().values()),

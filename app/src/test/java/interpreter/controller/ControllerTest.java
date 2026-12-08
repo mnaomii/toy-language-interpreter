@@ -1,13 +1,11 @@
 package interpreter.controller;
 
 import interpreter.exceptions.MyException;
-import interpreter.exceptions.StatementException;
 import interpreter.model.PrgState;
 import interpreter.model.exp.ValueExp;
 import interpreter.model.stmt.CompStmt;
 import interpreter.model.stmt.IStmt;
 import interpreter.model.stmt.NewStmt;
-import interpreter.model.stmt.NopStmt;
 import interpreter.model.stmt.VarDeclStmt;
 import interpreter.model.type.IntType;
 import interpreter.model.type.RefType;
@@ -136,14 +134,6 @@ class ControllerTest {
                 state.getOut().toList());
     }
 
-    // one more step after the program ended gives a StatementException
-    @Test
-    void oneStepOnEmptyStackThrows() throws MyException {
-        PrgState state = run(new NopStmt());   // after this the stack is empty
-        Controller controller = new Controller(new Repository(state, dir.resolve("log.txt").toString()), false);
-        assertThrows(StatementException.class, () -> controller.oneStep(state));
-    }
-
     // Ref int v; new(v, 20); new(v, 30): after the second new, location 1 is garbage and gets removed
     @Test
     void garbageCollectorRunsAfterEveryStep() throws MyException {
@@ -153,12 +143,13 @@ class ControllerTest {
         assertEquals(Map.of(2, new IntValue(30)), state.getHeap().getContent());
     }
 
-    // after allStep the log has the five sections in this order, even with display off
+    // after allStep the log has the id and the five sections in this order, even with display off
     @Test
-    void logFileContainsTheFiveSectionsInOrder() throws Exception {
-        run(Examples.EX1);
+    void logFileContainsTheIdAndTheFiveSectionsInOrder() throws Exception {
+        PrgState state = run(Examples.EX1);
 
         String log = Files.readString(dir.resolve("log.txt"));
+        assertTrue(log.startsWith("Id: " + state.getId()));
         int a = log.indexOf("ExeStack:"), b = log.indexOf("SymTable:"),
             c = log.indexOf("Out:"), d = log.indexOf("FileTable:"), e = log.indexOf("Heap:");
         assertTrue(0 <= a && a < b && b < c && c < d && d < e);
