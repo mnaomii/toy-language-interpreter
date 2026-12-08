@@ -1,11 +1,16 @@
 package interpreter.controller;
 
-import interpreter.exceptions.MyException;
+import interpreter.exceptions.ExpressionException;
 import interpreter.model.PrgState;
+import interpreter.model.exp.ReadHeapExp;
 import interpreter.model.exp.ValueExp;
+import interpreter.model.exp.VarExp;
 import interpreter.model.stmt.CompStmt;
+import interpreter.model.stmt.ForkStmt;
 import interpreter.model.stmt.IStmt;
 import interpreter.model.stmt.NewStmt;
+import interpreter.model.stmt.NopStmt;
+import interpreter.model.stmt.PrintStmt;
 import interpreter.model.stmt.VarDeclStmt;
 import interpreter.model.type.IntType;
 import interpreter.model.type.RefType;
@@ -28,7 +33,7 @@ class ControllerTest {
     Path dir;   // a new empty folder for every test, deleted afterwards
 
     // runs a whole program (display off, log in the temp folder) and returns the final state
-    private PrgState run(IStmt program) throws MyException {
+    private PrgState run(IStmt program) throws Exception {
         PrgState state = PrgState.of(program);
         Controller controller = new Controller(new Repository(state, dir.resolve("log.txt").toString()), false);
         controller.allStep();
@@ -37,7 +42,7 @@ class ControllerTest {
 
     // Ex1 runs to the end and prints 2
     @Test
-    void example1PrintsTwo() throws MyException {
+    void example1PrintsTwo() throws Exception {
         PrgState state = run(Examples.EX1);
         assertTrue(state.getExeStack().isEmpty());
         assertEquals(new IntValue(2), state.getOut().get(0));
@@ -45,7 +50,7 @@ class ControllerTest {
 
     // Ex2 runs to the end and prints 18
     @Test
-    void example2PrintsEighteen() throws MyException {
+    void example2PrintsEighteen() throws Exception {
         PrgState state = run(Examples.EX2);
         assertTrue(state.getExeStack().isEmpty());
         assertEquals(new IntValue(18), state.getOut().get(0));
@@ -53,7 +58,7 @@ class ControllerTest {
 
     // Ex3 runs to the end and prints 2
     @Test
-    void example3PrintsTwo() throws MyException {
+    void example3PrintsTwo() throws Exception {
         PrgState state = run(Examples.EX3);
         assertTrue(state.getExeStack().isEmpty());
         assertEquals(new IntValue(2), state.getOut().get(0));
@@ -83,7 +88,7 @@ class ControllerTest {
 
     // Ex5: 5 < 7, so only the then branch runs and prints 5
     @Test
-    void example5PrintsFive() throws MyException {
+    void example5PrintsFive() throws Exception {
         PrgState state = run(Examples.EX5);
         assertTrue(state.getExeStack().isEmpty());
         assertEquals(1, state.getOut().size());
@@ -92,7 +97,7 @@ class ControllerTest {
 
     // Ex6 prints the two references; both locations stay in the heap
     @Test
-    void example6PrintsTheReferences() throws MyException {
+    void example6PrintsTheReferences() throws Exception {
         PrgState state = run(Examples.EX6);
         var v = new RefValue(1, new IntType());
         var a = new RefValue(2, new RefType(new IntType()));
@@ -103,7 +108,7 @@ class ControllerTest {
 
     // Ex7 reads through one and two references: prints 20 and 25
     @Test
-    void example7PrintsTwentyAndTwentyFive() throws MyException {
+    void example7PrintsTwentyAndTwentyFive() throws Exception {
         PrgState state = run(Examples.EX7);
         assertEquals(List.of(new IntValue(20), new IntValue(25)), state.getOut().toList());
         assertEquals(Map.of(1, new IntValue(20), 2, new RefValue(1, new IntType())),
@@ -112,7 +117,7 @@ class ControllerTest {
 
     // Ex8 overwrites location 1 with 30: prints 20 and 35
     @Test
-    void example8PrintsTwentyAndThirtyFive() throws MyException {
+    void example8PrintsTwentyAndThirtyFive() throws Exception {
         PrgState state = run(Examples.EX8);
         assertEquals(List.of(new IntValue(20), new IntValue(35)), state.getOut().toList());
         assertEquals(Map.of("v", new RefValue(1, new IntType())), state.getSymTable().toMap());
@@ -121,26 +126,55 @@ class ControllerTest {
 
     // Ex9 prints 20, because the safe collector keeps location 1 (reachable through a)
     @Test
-    void example9PrintsTwenty() throws MyException {
+    void example9PrintsTwenty() throws Exception {
         PrgState state = run(Examples.EX9);
         assertEquals(List.of(new IntValue(20)), state.getOut().toList());
     }
 
     // Ex10 counts down from 4, then prints the final 0
     @Test
-    void example10CountsDownToZero() throws MyException {
+    void example10CountsDownToZero() throws Exception {
         PrgState state = run(Examples.EX10);
         assertEquals(List.of(new IntValue(4), new IntValue(3), new IntValue(2), new IntValue(1), new IntValue(0)),
                 state.getOut().toList());
     }
 
-    // Ref int v; new(v, 20); new(v, 30): after the second new, location 1 is garbage and gets removed
+    // Ref int v; new(v, 20); new(v, 30); nop: location 1 is garbage, removed before the round of nop
     @Test
-    void garbageCollectorRunsAfterEveryStep() throws MyException {
+    void garbageCollectorRunsBeforeEveryRound() throws Exception {
         PrgState state = run(new CompStmt(new VarDeclStmt("v", new RefType(new IntType())),
                 new CompStmt(new NewStmt("v", new ValueExp(new IntValue(20))),
-                        new NewStmt("v", new ValueExp(new IntValue(30))))));
+                        new CompStmt(new NewStmt("v", new ValueExp(new IntValue(30))), new NopStmt()))));
         assertEquals(Map.of(2, new IntValue(30)), state.getHeap().getContent());
+    }
+
+    // Ref int a; new(a, 22); fork(nop; nop; print(rH(a))); new(a, 30); print(rH(a))
+    // the main thread moves a to location 2, so only the child still refers to location 1;
+    // when the main thread has ended, location 2 is the garbage
+    @Test
+    void garbageCollectorKeepsWhatOnlyAChildReaches() throws Exception {
+        IStmt printA = new PrintStmt(new ReadHeapExp(new VarExp("a")));
+        PrgState state = run(new CompStmt(new VarDeclStmt("a", new RefType(new IntType())),
+                new CompStmt(new NewStmt("a", new ValueExp(new IntValue(22))),
+                new CompStmt(new ForkStmt(new CompStmt(new NopStmt(), new CompStmt(new NopStmt(), printA))),
+                new CompStmt(new NewStmt("a", new ValueExp(new IntValue(30))), printA)))));
+        assertEquals(List.of(new IntValue(30), new IntValue(22)), state.getOut().toList());
+        assertEquals(Map.of(1, new IntValue(22)), state.getHeap().getContent());
+    }
+
+    @Test
+    void removeCompletedPrgKeepsOnlyTheRunningStates() throws Exception {
+        PrgState running = PrgState.of(new NopStmt());
+        PrgState completed = PrgState.of(new NopStmt());
+        completed.oneStep();
+        Controller controller = new Controller(new Repository(running, dir.resolve("log.txt").toString()), false);
+        assertEquals(List.of(running), controller.removeCompletedPrg(List.of(completed, running)));
+    }
+
+    // fork(print(x)) with x not declared: the error of the child reaches the caller unchanged
+    @Test
+    void errorInAChildThreadIsReported() {
+        assertThrows(ExpressionException.class, () -> run(new ForkStmt(new PrintStmt(new VarExp("x")))));
     }
 
     // after allStep the log has the id and the five sections in this order, even with display off
