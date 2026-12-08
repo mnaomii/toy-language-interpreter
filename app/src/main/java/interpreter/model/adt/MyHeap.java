@@ -12,27 +12,27 @@ public class MyHeap implements IHeap {
     private int nextFree = 1;
 
     @Override
-    public int allocate(IValue value) {
+    public synchronized int allocate(IValue value) {
         heap.put(nextFree++,value);
         return nextFree-1;
     }
 
     @Override
-    public IValue get(int address) throws ADTException {
+    public synchronized IValue get(int address) throws ADTException {
         if(heap.containsKey(address)){
             return heap.get(address);
         } else throw new ADTException(String.format("Address %d is out of heap", address));
     }
 
     @Override
-    public void update(int address, IValue value) throws ADTException {
+    public synchronized void update(int address, IValue value) throws ADTException {
         if(isDefined(address)){
             heap.put(address,value);
         } else throw new ADTException(String.format("Address %d is not defined",address));
     }
 
     @Override
-    public boolean isDefined(int address) {
+    public synchronized boolean isDefined(int address) {
         if(heap.containsKey(address)) {
             return true;
         }
@@ -40,17 +40,17 @@ public class MyHeap implements IHeap {
     }
 
     @Override
-    public Map<Integer, IValue> getContent() {
+    public synchronized Map<Integer, IValue> getContent() {
         return Collections.unmodifiableMap( new TreeMap<>(heap));
     }
 
     @Override
-    public void setContent(Map<Integer, IValue> content) {
+    public synchronized void setContent(Map<Integer, IValue> content) {
         heap = new TreeMap<>(content);
     }
 
     @Override
-    public String toString() {
+    public synchronized String toString() {
         var s = new StringBuilder();
         heap.forEach((key,value) -> s.append(key + " --> " + value + "\n"));
         return s.toString();

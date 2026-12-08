@@ -17,6 +17,8 @@ import org.junit.jupiter.api.io.TempDir;
 import java.io.BufferedReader;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -167,5 +169,19 @@ class FileStmtTest {
         assertEquals("openRFile(varf)", new OpenRFileStmt(varf).toString());
         assertEquals("readFile(varf, varc)", new ReadFileStmt(varf, "varc").toString());
         assertEquals("closeRFile(varf)", new CloseRFileStmt(varf).toString());
+    }
+
+    // several threads open the same file at the same time: one succeeds, the others get the error
+    @Test
+    void onlyOneThreadCanOpenTheSameFile() {
+        var opened = new AtomicInteger();
+        try (var executor = Executors.newFixedThreadPool(8)) {
+            for (int i = 0; i < 100; i++)
+                executor.submit(() -> {
+                    new OpenRFileStmt(file).execute(state);
+                    return opened.incrementAndGet();
+                });
+        }   // waits for all the tasks
+        assertEquals(1, opened.get());
     }
 }

@@ -5,6 +5,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import java.util.Map;
+import java.util.concurrent.Executors;
+import java.util.stream.IntStream;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -77,5 +79,33 @@ class MyDictionaryTest {
     void toMapIsReadOnly() {
         dict.put("a", 1);
         assertThrows(UnsupportedOperationException.class, () -> dict.toMap().put("b", 2));
+    }
+
+    @Test
+    void copyHasTheSameEntries() {
+        dict.put("a", 1);
+        dict.put("b", 2);
+        assertEquals(dict.toMap(), dict.copy().toMap());
+    }
+
+    // after the copy, a change in one dictionary is not seen in the other
+    @Test
+    void copyIsIndependent() throws ADTException {
+        dict.put("a", 1);
+        IDictionary<String, Integer> copy = dict.copy();
+        copy.update("a", 2);
+        dict.put("b", 3);
+        assertEquals(Map.of("a", 1, "b", 3), dict.toMap());
+        assertEquals(Map.of("a", 2), copy.toMap());
+    }
+
+    // pairs put by several threads at the same time are all kept
+    @Test
+    void concurrentPutsLoseNothing() {
+        IDictionary<Integer, Integer> shared = new MyDictionary<>();
+        try (var executor = Executors.newFixedThreadPool(8)) {
+            IntStream.range(0, 10_000).forEach(i -> executor.submit(() -> shared.put(i, i)));
+        }   // waits for all the tasks
+        assertEquals(10_000, shared.toMap().size());
     }
 }

@@ -5,6 +5,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
+import java.util.concurrent.Executors;
+import java.util.stream.IntStream;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -53,5 +55,15 @@ class MyListTest {
         list.add(20);
         list.add(30);
         assertEquals(List.of(10, 20, 30), list.toList());
+    }
+
+    // values added by several threads at the same time are all kept
+    @Test
+    void concurrentAddsLoseNothing() {
+        IList<Integer> shared = new MyList<>();
+        try (var executor = Executors.newFixedThreadPool(8)) {
+            IntStream.range(0, 10_000).forEach(i -> executor.submit(() -> shared.add(i)));
+        }   // waits for all the tasks
+        assertEquals(10_000, shared.size());
     }
 }
