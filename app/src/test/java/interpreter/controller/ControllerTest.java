@@ -139,6 +139,24 @@ class ControllerTest {
                 state.getOut().toList());
     }
 
+    // Ex11: the threads share the heap and Out, but each one has its own v;
+    // the two threads never print in the same round, so the order of Out is always the same
+    @Test
+    void example11RunsTheForkedThread() throws Exception {
+        PrgState main = PrgState.of(Examples.EX11);
+        Repository repo = new Repository(main, dir.resolve("log.txt").toString());
+        new Controller(repo, false).allStep();
+        PrgState child = repo.getPrgList().getFirst();   // the last one to finish
+
+        var a = new RefValue(1, new IntType());
+        assertNotEquals(main.getId(), child.getId());
+        assertEquals(Map.of("v", new IntValue(10), "a", a), main.getSymTable().toMap());
+        assertEquals(Map.of("v", new IntValue(32), "a", a), child.getSymTable().toMap());
+        assertEquals(Map.of(1, new IntValue(30)), main.getHeap().getContent());
+        assertEquals(List.of(new IntValue(10), new IntValue(30), new IntValue(32), new IntValue(30)),
+                main.getOut().toList());
+    }
+
     // Ref int v; new(v, 20); new(v, 30); nop: location 1 is garbage, removed before the round of nop
     @Test
     void garbageCollectorRunsBeforeEveryRound() throws Exception {
