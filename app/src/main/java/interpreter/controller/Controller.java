@@ -14,21 +14,21 @@ public class Controller {
         this.displayFlag = displayFlag;
     }
 
-    // takes the current program from the repository and runs oneStep until the ExeStack is empty;
+    // takes the main program from the repository and runs oneStep until the ExeStack is empty;
     // the state at the start and after every step is always logged, and displayed if displayFlag is on
     public void allStep() throws MyException {
 
-        PrgState program = repo.getCrtPrg();
-        repo.logPrgStateExec();
+        PrgState program = repo.getPrgList().getFirst();
+        repo.logPrgStateExec(program);
         if(displayFlag) display(program);
 
         while (program.isNotCompleted()) {
             program.oneStep();
-            repo.logPrgStateExec();
+            repo.logPrgStateExec(program);
             program.getHeap().setContent(GarbageCollector.safeGarbageCollector(
                     GarbageCollector.getAddrFromSymTable(program.getSymTable().toMap().values()),
                     program.getHeap().getContent()));
-            repo.logPrgStateExec();
+            repo.logPrgStateExec(program);
             if(displayFlag) display(program);
 
         }
