@@ -15,6 +15,7 @@ import interpreter.model.type.RefType;
 import interpreter.model.value.BoolValue;
 import interpreter.model.value.IntValue;
 import interpreter.model.value.RefValue;
+import interpreter.model.value.StringValue;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -22,6 +23,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class StmtTypeCheckTest {
     private static final ValueExp TRUE = new ValueExp(new BoolValue(true));
+    private static final ValueExp FILE = new ValueExp(new StringValue("f.txt"));
     private static final ValueExp ONE = new ValueExp(new IntValue(1));
     private static final IStmt NOP = new NopStmt();
     private static final IStmt DECLARE_W = new VarDeclStmt("w", new IntType());
@@ -239,5 +241,108 @@ class StmtTypeCheckTest {
     void redeclaringAnOuterVariableInsideForkThrows() {
         typeEnv.put("w", new IntType());
         assertThrows(TypeCheckException.class, () -> new ForkStmt(DECLARE_W).typecheck(typeEnv));
+    }
+
+    @Test
+    void newOfTheRightTypeIsAccepted() throws MyException {
+        typeEnv.put("v", new RefType(new IntType()));
+        assertSame(typeEnv, new NewStmt("v", ONE).typecheck(typeEnv));
+    }
+
+    @Test
+    void newOfARefIntIntoARefRefIntVariableIsAccepted() throws MyException {
+        typeEnv.put("v", new RefType(new RefType(new IntType())));
+        var e = new ValueExp(new RefValue(1, new IntType()));
+        assertSame(typeEnv, new NewStmt("v", e).typecheck(typeEnv));
+    }
+
+    @Test
+    void newWithTheWrongExpressionTypeThrows() {
+        typeEnv.put("v", new RefType(new IntType()));
+        assertThrows(TypeCheckException.class, () -> new NewStmt("v", TRUE).typecheck(typeEnv));
+    }
+
+    @Test
+    void newOnAVariableThatIsNotAReferenceThrows() {
+        typeEnv.put("v", new IntType());
+        assertThrows(TypeCheckException.class, () -> new NewStmt("v", ONE).typecheck(typeEnv));
+    }
+
+    @Test
+    void newOnAnUndeclaredVariableThrows() {
+        assertThrows(TypeCheckException.class, () -> new NewStmt("v", ONE).typecheck(typeEnv));
+    }
+
+    @Test
+    void wHOfTheRightTypeIsAccepted() throws MyException {
+        typeEnv.put("v", new RefType(new IntType()));
+        assertSame(typeEnv, new WriteHeapStmt("v", ONE).typecheck(typeEnv));
+    }
+
+    @Test
+    void wHOfARefIntIntoARefRefIntVariableIsAccepted() throws MyException {
+        typeEnv.put("v", new RefType(new RefType(new IntType())));
+        var e = new ValueExp(new RefValue(1, new IntType()));
+        assertSame(typeEnv, new WriteHeapStmt("v", e).typecheck(typeEnv));
+    }
+
+    @Test
+    void wHWithTheWrongExpressionTypeThrows() {
+        typeEnv.put("v", new RefType(new IntType()));
+        assertThrows(TypeCheckException.class, () -> new WriteHeapStmt("v", TRUE).typecheck(typeEnv));
+    }
+
+    @Test
+    void wHOnAVariableThatIsNotAReferenceThrows() {
+        typeEnv.put("v", new IntType());
+        assertThrows(TypeCheckException.class, () -> new WriteHeapStmt("v", ONE).typecheck(typeEnv));
+    }
+
+    @Test
+    void wHOnAnUndeclaredVariableThrows() {
+        assertThrows(TypeCheckException.class, () -> new WriteHeapStmt("v", ONE).typecheck(typeEnv));
+    }
+
+    @Test
+    void openRFileOfAStringIsAccepted() throws MyException {
+        assertSame(typeEnv, new OpenRFileStmt(FILE).typecheck(typeEnv));
+    }
+
+    @Test
+    void openRFileOfANonStringThrows() {
+        assertThrows(TypeCheckException.class, () -> new OpenRFileStmt(ONE).typecheck(typeEnv));
+    }
+
+    @Test
+    void closeRFileOfAStringIsAccepted() throws MyException {
+        assertSame(typeEnv, new CloseRFileStmt(FILE).typecheck(typeEnv));
+    }
+
+    @Test
+    void closeRFileOfANonStringThrows() {
+        assertThrows(TypeCheckException.class, () -> new CloseRFileStmt(ONE).typecheck(typeEnv));
+    }
+
+    @Test
+    void readFileIntoAnIntVariableIsAccepted() throws MyException {
+        typeEnv.put("v", new IntType());
+        assertSame(typeEnv, new ReadFileStmt(FILE, "v").typecheck(typeEnv));
+    }
+
+    @Test
+    void readFileWithANonStringFileNameThrows() {
+        typeEnv.put("v", new IntType());
+        assertThrows(TypeCheckException.class, () -> new ReadFileStmt(ONE, "v").typecheck(typeEnv));
+    }
+
+    @Test
+    void readFileIntoAnUndeclaredVariableThrows() {
+        assertThrows(TypeCheckException.class, () -> new ReadFileStmt(FILE, "v").typecheck(typeEnv));
+    }
+
+    @Test
+    void readFileIntoANonIntVariableThrows() {
+        typeEnv.put("v", new BoolType());
+        assertThrows(TypeCheckException.class, () -> new ReadFileStmt(FILE, "v").typecheck(typeEnv));
     }
 }
