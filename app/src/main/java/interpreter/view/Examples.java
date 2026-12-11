@@ -133,4 +133,13 @@ public class Examples {
                             new PrintStmt(new ReadHeapExp(new VarExp("a"))))))),
             new CompStmt(new PrintStmt(new VarExp("v")),
                     new PrintStmt(new ReadHeapExp(new VarExp("a")))))))));
+
+    public static final IStmt EX12 = new CompStmt(new VarDeclStmt("v", new IntType()),
+            new AssignStmt("v", new ValueExp(new BoolValue(true))));
+
+    public static final IStmt EX13 = new CompStmt(new VarDeclStmt("v", new IntType()),
+            new IfStmt(new RelationalExp(RelOp.LT, new VarExp("v"), new ValueExp(new IntValue(1))),
+                    new PrintStmt(new VarExp("v")),
+                    new PrintStmt(new ArithExp(ArithOp.ADD,
+                            new ValueExp(new BoolValue(true)), new ValueExp(new IntValue(1))))));
 }

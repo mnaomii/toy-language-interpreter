@@ -1,7 +1,9 @@
 package interpreter;
 
 import interpreter.controller.Controller;
+import interpreter.exceptions.MyException;
 import interpreter.model.PrgState;
+import interpreter.model.adt.MyDictionary;
 import interpreter.model.stmt.IStmt;
 import interpreter.repository.Repository;
 import interpreter.view.Examples;
@@ -12,17 +14,23 @@ import interpreter.view.TextMenu;
 import java.util.List;
 
 public class Main {
-    // one program state, one repository (with its own log file) and one controller per example,
+    // one program state, one repository (with its own log file) and one controller per well-typed example,
     // and one menu command for each
     public static void main(String[] args) {
         List<IStmt> programs = List.of(Examples.EX1, Examples.EX2, Examples.EX3,
                 Examples.EX4, Examples.EX5, Examples.EX6, Examples.EX7, Examples.EX8,
-                Examples.EX9, Examples.EX10, Examples.EX11);
+                Examples.EX9, Examples.EX10, Examples.EX11, Examples.EX12, Examples.EX13);
 
         TextMenu menu = new TextMenu();
         menu.addCommand(new ExitCommand("0", "exit"));
         for (int i = 0; i < programs.size(); i++) {
             IStmt program = programs.get(i);
+            try {
+                program.typecheck(new MyDictionary<>());
+            } catch (MyException e) {
+                System.out.println("Example " + (i + 1) + " rejected by the type checker: " + e.getMessage());
+                continue;
+            }
             var repo = new Repository(PrgState.of(program), "log" + (i + 1) + ".txt");
             var controller = new Controller(repo, true);
             menu.addCommand(new RunExampleCommand(String.valueOf(i + 1), program.toString(), controller));
