@@ -21,6 +21,13 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
 class StmtTypeCheckTest {
+    private static final ValueExp TRUE = new ValueExp(new BoolValue(true));
+    private static final ValueExp ONE = new ValueExp(new IntValue(1));
+    private static final IStmt NOP = new NopStmt();
+    private static final IStmt DECLARE_W = new VarDeclStmt("w", new IntType());
+    private static final IStmt USE_W = new PrintStmt(new VarExp("w"));
+    private static final IStmt BAD = new AssignStmt("u", ONE);
+
     private IDictionary<String, IType> typeEnv;
 
     @BeforeEach
@@ -109,5 +116,128 @@ class StmtTypeCheckTest {
         typeEnv.put("v", new IntType());
         var before = typeEnv.toMap();
         assertEquals(before, new NopStmt().typecheck(typeEnv).toMap());
+    }
+
+    @Test
+    void ifWithWellTypedPartsIsAccepted() throws MyException {
+        typeEnv.put("v", new IntType());
+        var s = new IfStmt(TRUE, new AssignStmt("v", ONE), NOP);
+        assertSame(typeEnv, s.typecheck(typeEnv));
+    }
+
+    @Test
+    void variableDeclaredInsideIfIsNotInTheResultingEnvironment() throws MyException {
+        assertFalse(new IfStmt(TRUE, DECLARE_W, NOP).typecheck(typeEnv).isDefined("w"));
+    }
+
+    @Test
+    void usingAVariableDeclaredInsideIfAfterItThrows() {
+        var s = new CompStmt(new IfStmt(TRUE, DECLARE_W, NOP), USE_W);
+        assertThrows(TypeCheckException.class, () -> s.typecheck(typeEnv));
+    }
+
+    @Test
+    void ifBranchesSeeVariablesDeclaredBefore() throws MyException {
+        var s = new CompStmt(DECLARE_W, new IfStmt(TRUE, USE_W, USE_W));
+        s.typecheck(typeEnv);
+    }
+
+    @Test
+    void ifWithNonBooleanConditionThrows() {
+        assertThrows(TypeCheckException.class, () -> new IfStmt(ONE, NOP, NOP).typecheck(typeEnv));
+    }
+
+    @Test
+    void ifWithAnErrorOnlyInTheElseBranchThrows() {
+        assertThrows(TypeCheckException.class, () -> new IfStmt(TRUE, NOP, BAD).typecheck(typeEnv));
+    }
+
+    @Test
+    void ifWithAnErrorOnlyInTheThenBranchThrows() {
+        assertThrows(TypeCheckException.class, () -> new IfStmt(TRUE, BAD, NOP).typecheck(typeEnv));
+    }
+
+    @Test
+    void bothIfBranchesMayDeclareTheSameName() throws MyException {
+        new IfStmt(TRUE, DECLARE_W, DECLARE_W).typecheck(typeEnv);
+    }
+
+    @Test
+    void redeclaringAnOuterVariableInsideIfThrows() {
+        typeEnv.put("w", new IntType());
+        assertThrows(TypeCheckException.class, () -> new IfStmt(TRUE, DECLARE_W, NOP).typecheck(typeEnv));
+    }
+
+    @Test
+    void whileWithWellTypedBodyIsAccepted() throws MyException {
+        typeEnv.put("v", new IntType());
+        var s = new WhileStmt(TRUE, new AssignStmt("v", ONE));
+        assertSame(typeEnv, s.typecheck(typeEnv));
+    }
+
+    @Test
+    void variableDeclaredInsideWhileIsNotInTheResultingEnvironment() throws MyException {
+        assertFalse(new WhileStmt(TRUE, DECLARE_W).typecheck(typeEnv).isDefined("w"));
+    }
+
+    @Test
+    void usingAVariableDeclaredInsideWhileAfterItThrows() {
+        var s = new CompStmt(new WhileStmt(TRUE, DECLARE_W), USE_W);
+        assertThrows(TypeCheckException.class, () -> s.typecheck(typeEnv));
+    }
+
+    @Test
+    void whileBodySeesVariablesDeclaredBefore() throws MyException {
+        new CompStmt(DECLARE_W, new WhileStmt(TRUE, USE_W)).typecheck(typeEnv);
+    }
+
+    @Test
+    void whileWithNonBooleanConditionThrows() {
+        assertThrows(TypeCheckException.class, () -> new WhileStmt(ONE, NOP).typecheck(typeEnv));
+    }
+
+    @Test
+    void whileWithAnErrorInTheBodyThrows() {
+        assertThrows(TypeCheckException.class, () -> new WhileStmt(TRUE, BAD).typecheck(typeEnv));
+    }
+
+    @Test
+    void redeclaringAnOuterVariableInsideWhileThrows() {
+        typeEnv.put("w", new IntType());
+        assertThrows(TypeCheckException.class, () -> new WhileStmt(TRUE, DECLARE_W).typecheck(typeEnv));
+    }
+
+    @Test
+    void forkWithWellTypedStatementIsAccepted() throws MyException {
+        typeEnv.put("v", new IntType());
+        var s = new ForkStmt(new AssignStmt("v", ONE));
+        assertSame(typeEnv, s.typecheck(typeEnv));
+    }
+
+    @Test
+    void variableDeclaredInsideForkIsNotInTheResultingEnvironment() throws MyException {
+        assertFalse(new ForkStmt(DECLARE_W).typecheck(typeEnv).isDefined("w"));
+    }
+
+    @Test
+    void usingAVariableDeclaredInsideForkAfterItThrows() {
+        var s = new CompStmt(new ForkStmt(DECLARE_W), USE_W);
+        assertThrows(TypeCheckException.class, () -> s.typecheck(typeEnv));
+    }
+
+    @Test
+    void forkSeesVariablesDeclaredBefore() throws MyException {
+        new CompStmt(DECLARE_W, new ForkStmt(USE_W)).typecheck(typeEnv);
+    }
+
+    @Test
+    void forkWithAnErrorInTheStatementThrows() {
+        assertThrows(TypeCheckException.class, () -> new ForkStmt(BAD).typecheck(typeEnv));
+    }
+
+    @Test
+    void redeclaringAnOuterVariableInsideForkThrows() {
+        typeEnv.put("w", new IntType());
+        assertThrows(TypeCheckException.class, () -> new ForkStmt(DECLARE_W).typecheck(typeEnv));
     }
 }
